@@ -14,3 +14,18 @@ class UserResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+class CommentCreate(BaseModel):
+    text: str
+
+class CommentResponse(BaseModel):
+    id: int
+    note_id: int
+    user_id: int
+    text: str
+
+    class Config:
+        from_attributes = True
+
+class VoteRequest(BaseModel):
+    value: int  # +1 or -1
