@@ -29,3 +29,19 @@ class CommentResponse(BaseModel):
 
 class VoteRequest(BaseModel):
     value: int  # +1 or -1
+class NoteCreate(BaseModel):
+    title: str
+    subject: str
+    content: str
+
+class NoteResponse(BaseModel):
+    id: int
+    user_id: int
+    title: str
+    subject: str
+    content: str
+    upvotes: int
+    downvotes: int
+
+    class Config:
+        from_attributes = True

@@ -9,6 +9,16 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 @app.get("/")
 def home():
     return {"message": "VNotes API is running"}
@@ -107,12 +117,41 @@ def add_comment(note_id: int, comment: schemas.CommentCreate,
 @app.get("/notes/{note_id}/comments", response_model=list[schemas.CommentResponse])
 def get_comments(note_id: int, db: Session = Depends(get_db)):
     return db.query(models.Comment).filter(models.Comment.note_id == note_id).all()
-@app.post("/debug/create-note")
-def debug_create_note(db: Session = Depends(get_db),
-                      current_user: models.User = Depends(get_current_user)):
-    note = models.Note(user_id=current_user.id, title="Test note",
-                       subject="Maths", content="Some content")
-    db.add(note)
+
+# ---------- NOTES ----------
+@app.post("/notes", response_model=schemas.NoteResponse, status_code=201)
+def create_note(note: schemas.NoteCreate,
+                db: Session = Depends(get_db),
+                current_user: models.User = Depends(get_current_user)):
+    new_note = models.Note(
+        title=note.title,
+        subject=note.subject,
+        content=note.content,
+        user_id=current_user.id,
+    )
+    db.add(new_note)
     db.commit()
-    db.refresh(note)
+    db.refresh(new_note)
+    return new_note
+
+@app.get("/notes/search", response_model=list[schemas.NoteResponse])
+def search_notes(q: str, db: Session = Depends(get_db)):
+    return db.query(models.Note).filter(
+        models.Note.title.contains(q) |
+        models.Note.subject.contains(q) |
+        models.Note.content.contains(q)
+    ).all()
+
+@app.get("/notes", response_model=list[schemas.NoteResponse])
+def get_notes(subject: str | None = None, db: Session = Depends(get_db)):
+    query = db.query(models.Note)
+    if subject:
+        query = query.filter(models.Note.subject == subject)
+    return query.all()
+
+@app.get("/notes/{note_id}", response_model=schemas.NoteResponse)
+def get_note(note_id: int, db: Session = Depends(get_db)):
+    note = db.query(models.Note).filter(models.Note.id == note_id).first()
+    if not note:
+        raise HTTPException(status_code=404, detail="Note not found")
     return note
